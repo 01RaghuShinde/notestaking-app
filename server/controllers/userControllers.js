@@ -49,6 +49,7 @@ export const registerUser = async (req, res) => {
       success: true,
       message: "User registered successfully. Verification email sent!",
       userId: user._id,
+      data:user
     });
 
   } catch (err) {
@@ -59,3 +60,61 @@ export const registerUser = async (req, res) => {
     });
   }
 };
+//verify mail will work after mail is sent to user to verify
+export const verifymail = async (req,res)=>{
+    try {
+        const authHeader = req.headers.authorization; //gets token from request handler
+        //checks if tokenexists missing or wrong format
+        if(!authHeader|| !authHeader.startsWith("Bearer ")){
+            res.status(401).json({
+                success:false,
+                message:"Token dosenot existsor in wrong format"
+            })}
+        const ActualToken = authHeader.split(" ")[1]//extract the actual token
+        let decoded;
+
+        try {
+            decoded = jwt.verify(ActualToken, process.env.SECRET_KEY)//verifies the token and extracts the ID of the user
+        } catch (error) {
+            if(err.name ==="TokenExpiredError"){
+                return res.status(401).json({
+                    success:false,
+                    message:"Your token has been expired"
+                })
+            }
+            return res.status(400).json({
+                success: false,
+                message: "Token verification failed"
+            })
+        }
+
+        const user = await User.findById(decoded.id)//find user from database
+        if(!user){
+                return res.status(404).json({
+                success: false,
+                message: "User not found"
+            })
+        }
+        //mark user as verified
+          //What this does:Deletes token (can’t be reused)Marks email as verified Saves changes to MongoDB
+        user.token = null
+        user.isVerified = true
+        await user.save()
+
+        return res.status(200).json({
+            success: true,
+            message: "Email verified successfully"
+        })
+
+
+        
+    } catch (error) {
+        return res.status(400).json({
+            success:false,
+            message:error.message
+        })
+        
+    }
+
+}
+//login User
